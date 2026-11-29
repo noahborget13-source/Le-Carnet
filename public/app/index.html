@@ -1,6 +1,3 @@
-      const intent = { kind: "create", server_name: serverName.trim(), username: username.trim(), display_name: displayName.trim() };
-      const session = await doSignupCore(intent);
-      await finishSignup(session, intent);
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -1286,14 +1283,9 @@ function Signup({ notify }) {
     setBusy(true); setErr("");
     window.dispatchEvent(new CustomEvent("carnet-signup", { detail: "start" }));
     try {
-      const session = await doSignupCore();
-      const { data: server, error: sErr } = await supabase.from('servers').insert({ name: serverName.trim(), owner_id: session.user.id }).select().single();
-      if (sErr) throw sErr;
-      const { error: pErr } = await supabase.from('profiles').insert({
-        id: session.user.id, server_id: server.id, username: username.trim(), email: email.trim(),
-        display_name: displayName.trim(), color: "#9B7EF5",
-      });
-      if (pErr) throw pErr;
+      const intent = { kind: "create", server_name: serverName.trim(), username: username.trim(), display_name: displayName.trim() };
+      const session = await doSignupCore(intent);
+      await finishSignup(session, intent);
       notify("Votre serveur est prêt !");
     } catch (e) { if (e.code === "confirm") setStep("confirm-email"); else setErr(e.message); }
     window.dispatchEvent(new CustomEvent("carnet-signup", { detail: "end" }));
