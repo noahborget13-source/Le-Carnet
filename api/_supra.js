@@ -95,6 +95,20 @@ export async function handleSupra({ req, res, sb, user, action }) {
     return res.status(200).json({ ok: true, to: realEmail(target.email).replace(/^(.).*(@.*)$/, '$1•••$2') });
   }
 
+  if (action === 'supra-mfa-reset') {
+    // Compte verrouillé (téléphone perdu) : retire la double authentification d'un membre.
+    const userId = String(body.userId || '');
+    const { data: target } = await sb.from('profiles').select('id, display_name').eq('id', userId).maybeSingle();
+    if (!target) return res.status(404).json({ error: 'Compte introuvable.' });
+    const { data: fl, error: fe } = await sb.auth.admin.mfa.listFactors({ userId });
+    if (fe) return res.status(500).json({ error: fe.message });
+    const factors = (fl && fl.factors) || [];
+    if (!factors.length) return res.status(400).json({ error: "Ce compte n'a pas activé la double authentification." });
+    for (const f of factors) { const { error } = await sb.auth.admin.mfa.deleteFactor({ id: f.id, userId }); if (error) return res.status(500).json({ error: error.message }); }
+    await logPlatform(sb, me, 'mfa_reset', userId, target.display_name, 'Double authentification retirée du compte');
+    return res.status(200).json({ ok: true });
+  }
+
   if (action === 'supra-impersonate') {
     // Connexion au compte d'un membre (assistance, vérification). Le jeton à usage unique n'est renvoyé qu'au propriétaire,
     // il est échangé par l'application dans un onglet à part (session isolée) et chaque usage est inscrit au journal.

@@ -4,7 +4,7 @@
 //   { action: 'send-mail', subject, message, all | userIds[], copyToMe } → écrit aux membres du serveur de l'administrateur
 import { createClient } from '@supabase/supabase-js';
 import { esc, siteUrl, layout, sendMail, mailConfigured, via } from './_mail.js';
-import { isPlatformAdmin } from './_platform.js';
+import { isPlatformAdmin, mfaSatisfied } from './_platform.js';
 import { handleSupra } from './_supra.js';
 
 const supabaseAdmin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -20,6 +20,7 @@ export default async function handler(req, res) {
     const rawAction = (req.body || {}).action;
     if (typeof rawAction === 'string' && rawAction.startsWith('supra-')) {
       if (!(await isPlatformAdmin(supabaseAdmin, userData.user.id))) return res.status(403).json({ error: 'Réservé au propriétaire de la plateforme.' });
+      if (!(await mfaSatisfied(supabaseAdmin, token, userData.user.id))) return res.status(403).json({ error: 'Double authentification requise : reconnectez-vous et saisissez le code de votre application.', code: 'mfa' });
       return await handleSupra({ req, res, sb: supabaseAdmin, user: userData.user, action: rawAction });
     }
     const { data: me } = await supabaseAdmin.from('profiles')

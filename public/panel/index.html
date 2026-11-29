@@ -161,6 +161,7 @@
   window.SUPABASE_URL = "https://ovkjhtqzbgdlylxhhkjc.supabase.co";
   window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92a2podHF6YmdkbHlseGhoa2pjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA0OTU4MTksImV4cCI6MjEwNjA3MTgxOX0.NQO0H7ZktUqfcot_eW6ApKSHOLaaS2Qc9xajCqeYjA4";
 </script>
+<script src="/mfa.js"></script>
 <script type="text/babel" data-presets="react">
 if (!window.__LE_CARNET_BOOTED__) {
 window.__LE_CARNET_BOOTED__ = true;
@@ -909,6 +910,11 @@ function SupraAccounts({ session, notify }) {
     } catch (e) { if (w) w.close(); notify(e.message, "err"); }
     setAsBusy("");
   };
+  const resetMfa = async (u) => {
+    if (!window.confirm(`Retirer la double authentification de ${u.display_name} ?\n\nÀ faire seulement si la personne a perdu son téléphone. Son compte ne sera plus protégé que par le mot de passe jusqu'à ce qu'elle la réactive.`)) return;
+    try { await callApi("/api/admin-tools", { action: "supra-mfa-reset", userId: u.id }, session); notify("Double authentification retirée."); }
+    catch (e) { notify(e.message, "err"); }
+  };
   const exportCsv = async () => {
     try {
       const r = await callApi("/api/admin-tools", { action: "supra-users", q: dq, filter, all: true }, session);
@@ -942,6 +948,7 @@ function SupraAccounts({ session, notify }) {
               <div data-supra-seen style={{ fontSize: 12, color: "var(--text-dimmer)" }}>{seen(u)}</div>
               {u.banned_at && <div style={{ fontSize: 12.5, color: "var(--late)", marginTop: 2 }}>Banni le {supraDate(u.banned_at)}{u.ban_reason ? " — " + u.ban_reason : ""}</div>}
             </div>
+            <button type="button" data-mfa-reset onClick={() => resetMfa(u)} title="Retire la double authentification (téléphone perdu)" style={chipBtn}>🔓 Retirer la 2FA</button>
             {!u.banned_at && <button type="button" data-login-as onClick={() => loginAs(u)} disabled={!!asBusy} title="Ouvre l'application connectée à ce compte, dans un nouvel onglet" style={chipBtn}>👤 Se connecter en tant que</button>}
             {!u.banned_at && <button type="button" data-reset-password onClick={() => resetPw(u)} title="Envoie un email avec un lien pour choisir un nouveau mot de passe" style={chipBtn}>🔑 Lien de mot de passe</button>}
             {u.banned_at
@@ -1171,7 +1178,7 @@ function SupraExports({ session, notify }) {
     </div>
   );
 }
-const SUPRA_LOG_LABEL = { ban: "Bannissement", unban: "Fin de bannissement", broadcast: "Envoi groupé", reset_link: "Lien de mot de passe", impersonate: "Connexion à un compte", server_ban: "Serveur suspendu", server_unban: "Serveur réactivé", ownership: "Cadeau activé", gift_mail: "Lien du cadeau envoyé", server_rename: "Serveur renommé", server_code: "Nouveau code d'invitation" };
+const SUPRA_LOG_LABEL = { ban: "Bannissement", unban: "Fin de bannissement", broadcast: "Envoi groupé", reset_link: "Lien de mot de passe", impersonate: "Connexion à un compte", mfa_reset: "Double authentification retirée", server_ban: "Serveur suspendu", server_unban: "Serveur réactivé", ownership: "Cadeau activé", gift_mail: "Lien du cadeau envoyé", server_rename: "Serveur renommé", server_code: "Nouveau code d'invitation" };
 function SupraLog({ session }) {
   const [st] = useSupraApi(session, "supra-log");
   if (st.loading && !st.data) return <div style={{ display: "grid", placeItems: "center", padding: 30 }}><Spinner /></div>;
@@ -1242,8 +1249,8 @@ function SupraApp() {
     notify._t = setTimeout(() => setToast(null), action ? 8000 : 3200);
   };
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session || null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session || null); if (data.session && window.carnetMfa) window.carnetMfa.ensure(supabase); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (s && window.carnetMfa) setTimeout(() => window.carnetMfa.ensure(supabase), 0); });
     return () => sub.subscription.unsubscribe();
   }, []);
   useEffect(() => {
