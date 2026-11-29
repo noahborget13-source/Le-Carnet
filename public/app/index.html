@@ -1,3 +1,6 @@
+      const intent = { kind: "create", server_name: serverName.trim(), username: username.trim(), display_name: displayName.trim() };
+      const session = await doSignupCore(intent);
+      await finishSignup(session, intent);
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -768,6 +771,19 @@ function App() {
     return () => window.removeEventListener("carnet-signup", on);
   }, []);
   const [recovery, setRecovery] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  // Après la confirmation de l'adresse e-mail : le compte existe mais pas encore le serveur / le profil. On les crée ici,
+  // à partir de l'intention gardée dans les données du compte (fonctionne même si le lien est ouvert sur un autre appareil).
+  const completedRef = useRef(false);
+  useEffect(() => {
+    const it = session && session.user && session.user.user_metadata && session.user.user_metadata.signup_intent;
+    if (!profileChecked || profile || !it || !session.user.email_confirmed_at || completedRef.current) return;
+    completedRef.current = true; setCompleting(true);
+    finishSignup(session, it)
+      .then(k => { notify(k === "create" ? "Votre serveur est prêt !" : "Demande envoyée à l'administrateur du serveur."); supabase.auth.updateUser({ data: { signup_intent: null } }).catch(() => {}); })
+      .catch(e => { notify(e.message || "Inscription incomplète : réessayez.", "err"); })
+      .finally(() => { setCompleting(false); setReloadKey(k => k + 1); });
+  }, [profileChecked, profile, session]);
 
   useEffect(() => {
     let cancelled = false;
@@ -800,7 +816,7 @@ function App() {
     return <Shell footer><CompleteProfile session={session} notify={notify} onDone={() => setReloadKey(k => k + 1)} onLogout={() => supabase.auth.signOut()} />{toast && <Toast toast={toast} />}</Shell>;
   }
 
-  if (!profile && signingUp) {
+  if (!profile && (signingUp || completing)) {
     return <Shell><div data-signup-wait style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}><Spinner /></div>{toast && <Toast toast={toast} />}</Shell>;
   }
 
@@ -1189,7 +1205,7 @@ function Login({ notify }) {
         email = data;
       }
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw new Error("Identifiant ou mot de passe incorrect.");
+      if (error) throw new Error(/not confirmed/i.test(error.message) ? "Adresse e-mail pas encore confirmée : ouvrez le message que nous vous avons envoyé (regardez aussi dans les courriers indésirables)." : "Identifiant ou mot de passe incorrect.");
     } catch (e) { setErr(e.message); }
     setBusy(false);
   };
@@ -1217,9 +1233,28 @@ function Login({ notify }) {
   );
 }
 
+/** Crée le serveur / le profil d'un nouveau compte. Sert à l'inscription et, quand la confirmation par e-mail est exigée,
+ *  à terminer l'inscription au premier passage connecté (l'intention est gardée dans les données du compte). */
+async function finishSignup(session, it) {
+  const uidv = session.user.id;
+  if (it.kind === "create") {
+    const { data: server, error: sErr } = await supabase.from('servers').insert({ name: String(it.server_name || "").trim(), owner_id: uidv }).select().single();
+    if (sErr) throw sErr;
+    const { error: pErr } = await supabase.from('profiles').insert({ id: uidv, server_id: server.id, username: String(it.username || "").trim(), email: session.user.email, display_name: String(it.display_name || "").trim(), color: "#9B7EF5" });
+    if (pErr) throw pErr;
+    return "create";
+  }
+  const { data: found, error: sErr } = await supabase.rpc('server_for_code', { p_code: String(it.join_code || "") });
+  const server = Array.isArray(found) ? found[0] : found;
+  if (sErr || !server) throw new Error("Code d'invitation introuvable.");
+  const { error: pErr } = await supabase.from('profiles').insert({ id: uidv, server_id: server.id, username: String(it.username || "").trim(), email: session.user.email, display_name: String(it.display_name || "").trim(), color: "#5B9EF5" });
+  if (pErr) throw pErr;
+  return "join";
+}
+
 /* ---------------- Création de compte : nouveau serveur ou rejoindre ---------------- */
 function Signup({ notify }) {
-  const [step, setStep] = useState("choose"); // choose | create | join | done-pending
+  const [step, setStep] = useState("choose"); // choose | create | join | done-pending | confirm-email
   const [serverName, setServerName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [username, setUsername] = useState("");
@@ -1229,9 +1264,10 @@ function Signup({ notify }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const doSignupCore = async () => {
+  const doSignupCore = async (intent) => {
     const EXISTS = "Cette adresse a déjà un compte Le Carnet. Connectez-vous avec, puis ouvrez « Mes serveurs » (menu Plus sur téléphone) pour créer un autre serveur ou en rejoindre un : vous gardez le même compte.";
-    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: location.origin + "/app/", data: { signup_intent: intent } } });
+    if (error && /sending|smtp|rate limit|not authorized/i.test(error.message)) throw new Error("L'e-mail de confirmation n'a pas pu être envoyé pour le moment. Réessayez dans quelques minutes.");
     if (error) throw new Error(/already|registered|exists/i.test(error.message) ? EXISTS : error.message);
     if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error(EXISTS);
     let session = data.session;
@@ -1239,7 +1275,7 @@ function Signup({ notify }) {
       // Confirmation email activée côté Supabase : on tente une connexion directe
       // (fonctionne si la confirmation est désactivée malgré tout).
       const r = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (r.error) throw new Error("Vérifiez votre boîte mail pour confirmer votre compte, puis revenez vous connecter.");
+      if (r.error) { const e = new Error("confirm"); e.code = "confirm"; throw e; }
       session = r.data.session;
     }
     return session;
@@ -1259,7 +1295,7 @@ function Signup({ notify }) {
       });
       if (pErr) throw pErr;
       notify("Votre serveur est prêt !");
-    } catch (e) { setErr(e.message); }
+    } catch (e) { if (e.code === "confirm") setStep("confirm-email"); else setErr(e.message); }
     window.dispatchEvent(new CustomEvent("carnet-signup", { detail: "end" }));
     setBusy(false);
   };
@@ -1269,17 +1305,13 @@ function Signup({ notify }) {
     setBusy(true); setErr("");
     window.dispatchEvent(new CustomEvent("carnet-signup", { detail: "start" }));
     try {
-      const session = await doSignupCore();
-      const { data: found, error: sErr } = await supabase.rpc('server_for_code', { p_code: joinCode });
-      const server = Array.isArray(found) ? found[0] : found;
-      if (sErr || !server) throw new Error("Code d'invitation introuvable.");
-      const { error: pErr } = await supabase.from('profiles').insert({
-        id: session.user.id, server_id: server.id, username: username.trim(), email: email.trim(),
-        display_name: displayName.trim(), color: "#5B9EF5",
-      });
-      if (pErr) throw pErr;
+      const intent = { kind: "join", join_code: joinCode.trim(), username: username.trim(), display_name: displayName.trim() };
+      const { data: chk, error: cErr } = await supabase.rpc('server_for_code', { p_code: intent.join_code });
+      if (cErr || !(Array.isArray(chk) ? chk[0] : chk)) throw new Error("Code d'invitation introuvable.");
+      const session = await doSignupCore(intent);
+      await finishSignup(session, intent);
       setStep("done-pending");
-    } catch (e) { setErr(e.message); }
+    } catch (e) { if (e.code === "confirm") setStep("confirm-email"); else setErr(e.message); }
     window.dispatchEvent(new CustomEvent("carnet-signup", { detail: "end" }));
     setBusy(false);
   };
@@ -1302,6 +1334,25 @@ function Signup({ notify }) {
           <div style={{ width: 36, height: 36, borderRadius: 9, background: "var(--accent)", display: "grid", placeItems: "center", flexShrink: 0 }}><I.UserPlus size={17} color="#fff" /></div>
           <div><div style={{ fontWeight: 600, fontSize: 14, color: "var(--text)" }}>Rejoindre un serveur existant</div><div style={{ fontSize: 12, color: "var(--text-dimmer)" }}>Avec un code d'invitation</div></div>
         </button>
+      </div>
+    );
+  }
+
+  if (step === "confirm-email") {
+    const resend = async () => {
+      setBusy(true); setErr("");
+      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: location.origin + "/app/" } });
+      setBusy(false);
+      if (error) setErr(/rate|seconds|limit/i.test(error.message) ? "Patientez une minute avant de redemander un e-mail." : error.message); else notify("E-mail renvoyé. Pensez à regarder dans les courriers indésirables.");
+    };
+    return (
+      <div style={cardStyle} data-confirm-email>
+        <div style={{ fontSize: 38, textAlign: "center", marginBottom: 10 }} aria-hidden="true">✉️</div>
+        <h1 style={{ fontFamily: "Literata, serif", fontWeight: 600, fontSize: 20, textAlign: "center", margin: "0 0 8px" }}>Confirmez votre adresse e-mail</h1>
+        <p style={{ textAlign: "center", color: "var(--text-dim)", fontSize: 13.5, lineHeight: 1.6, margin: "0 0 6px" }}>Nous avons envoyé un message à <strong>{email.trim()}</strong>. Cliquez sur le lien qu'il contient pour activer votre compte : {step === "confirm-email" && joinCode ? "votre demande sera alors envoyée à l'administrateur du serveur." : "votre serveur sera alors créé."}</p>
+        <p style={{ textAlign: "center", color: "var(--text-dimmer)", fontSize: 12.5, lineHeight: 1.5, margin: "0 0 16px" }}>Rien reçu ? Regardez dans les courriers indésirables. Vous pouvez fermer cette page : le lien vous ramène ici.</p>
+        {err && <div style={{ color: "var(--late)", fontSize: 13, textAlign: "center", marginBottom: 10 }}>{err}</div>}
+        <button type="button" data-resend-confirm disabled={busy} onClick={resend} style={{ ...secondaryBtn, width: "100%", padding: "11px 0", opacity: busy ? 0.6 : 1 }}>{busy ? "Envoi…" : "Renvoyer l'e-mail"}</button>
       </div>
     );
   }
