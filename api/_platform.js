@@ -12,6 +12,16 @@ export async function isPlatformAdmin(sb, userId) {
   return Boolean(data);
 }
 
+/** Vrai si la session a confirmé la double authentification, ou si la personne n'en a pas activé. En cas de doute technique, ne bloque pas. */
+export async function mfaSatisfied(sb, token, userId) {
+  try {
+    const payload = JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString());
+    if (payload.aal === 'aal2') return true;
+    const { data } = await sb.auth.admin.mfa.listFactors({ userId });
+    return !((data && data.factors) || []).some(f => f.factor_type === 'totp' && f.status === 'verified');
+  } catch (_) { return true; }
+}
+
 export async function getSetting(sb, key, fallback = true) {
   try {
     const { data } = await sb.from('platform_settings').select('value').eq('key', key).maybeSingle();

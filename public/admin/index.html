@@ -161,6 +161,7 @@
   window.SUPABASE_URL = "https://ovkjhtqzbgdlylxhhkjc.supabase.co";
   window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92a2podHF6YmdkbHlseGhoa2pjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA0OTU4MTksImV4cCI6MjEwNjA3MTgxOX0.NQO0H7ZktUqfcot_eW6ApKSHOLaaS2Qc9xajCqeYjA4";
 </script>
+<script src="/mfa.js"></script>
 <script type="text/babel" data-presets="react">
 if (!window.__LE_CARNET_BOOTED__) {
 window.__LE_CARNET_BOOTED__ = true;
@@ -1271,8 +1272,8 @@ function AdminApp() {
     notify._t = setTimeout(() => setToast(null), action ? 8000 : 3200);
   };
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session || null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session || null); if (data.session && window.carnetMfa) window.carnetMfa.ensure(supabase); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (s && window.carnetMfa) setTimeout(() => window.carnetMfa.ensure(supabase), 0); });
     return () => sub.subscription.unsubscribe();
   }, []);
   useEffect(() => {

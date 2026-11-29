@@ -196,9 +196,20 @@
 (function () {
   try { if (sessionStorage.getItem("carnet-impersonating") || /[#&]impersonate=/.test(location.hash)) return; } catch (e) {}
   window.$crisp = []; window.CRISP_WEBSITE_ID = "20807e36-7abb-479e-a6b4-71f07f8070fc";
+  /* Sur téléphone, la bulle masquerait le bouton « Plus » de la barre du bas : on la cache et on l'ouvre depuis le menu « Plus » (« Assistance »). */
+  var mq = window.matchMedia ? window.matchMedia("(max-width: 820px), (hover: none) and (pointer: coarse) and (max-width: 1100px)") : { matches: false };
+  var opened = false;
+  var apply = function () { try { window.$crisp.push(["do", mq.matches && !opened ? "chat:hide" : "chat:show"]); } catch (e) {} };
+  window.$crisp.push(["on", "session:loaded", apply]);
+  window.$crisp.push(["on", "chat:opened", function () { opened = true; }]);
+  window.$crisp.push(["on", "chat:closed", function () { opened = false; apply(); }]);
+  if (mq.matches) window.$crisp.push(["do", "chat:hide"]);
+  if (mq.addEventListener) mq.addEventListener("change", apply);
+  window.carnetOpenSupport = function () { opened = true; try { window.$crisp.push(["do", "chat:show"]); window.$crisp.push(["do", "chat:open"]); } catch (e) {} };
   var s = document.createElement("script"); s.src = "https://client.crisp.chat/l.js"; s.async = 1; document.head.appendChild(s);
 })();
 </script>
+<script src="/mfa.js"></script>
 <script type="text/babel" data-presets="react">
 if (!window.__LE_CARNET_BOOTED__) {
 window.__LE_CARNET_BOOTED__ = true;
@@ -725,8 +736,8 @@ function App() {
   }, []);
 
   useEffect(() => {
-    impReady.then(() => { if (impError) notify("Connexion au compte impossible : " + impError + " (le lien est à usage unique et expire vite : relancez-la depuis le panel).", "err"); return supabase.auth.getSession(); }).then(({ data }) => setSession(data.session || null));
-    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => { if (event === "PASSWORD_RECOVERY") setRecovery(true); setSession(s); });
+    impReady.then(() => { if (impError) notify("Connexion au compte impossible : " + impError + " (le lien est à usage unique et expire vite : relancez-la depuis le panel).", "err"); return supabase.auth.getSession(); }).then(({ data }) => { setSession(data.session || null); if (data.session && !impName && window.carnetMfa) window.carnetMfa.ensure(supabase); });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => { if (event === "PASSWORD_RECOVERY") setRecovery(true); setSession(s); if (s && !impName && window.carnetMfa) setTimeout(() => window.carnetMfa.ensure(supabase), 0); });
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -1617,6 +1628,7 @@ function Workspace({ me, session, onLogout, notify, onProfileChanged }) {
         <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); window.open("https://le-carnet-drive.vercel.app/", "_blank", "noopener"); }}><span aria-hidden="true" style={{ width: 19, textAlign: "center" }}>📁</span> Drive</button>
         <button type="button" role="menuitem" data-tools-open-mobile onClick={() => { setMoreOpen(false); setShowTools(true); }}><span aria-hidden="true" style={{ width: 19, textAlign: "center" }}>🧰</span> Boîte à outils</button>
         <button type="button" role="menuitem" data-servers-open-mobile onClick={() => { setMoreOpen(false); setShowServers(true); }}><span style={{ width: 19, textAlign: "center" }}>⇄</span> Mes serveurs{serverName ? " · " + serverName : ""}</button>
+        <button type="button" role="menuitem" data-support-open-mobile onClick={() => { setMoreOpen(false); if (window.carnetOpenSupport) window.carnetOpenSupport(); else setShowHelpCenter(true); }}><span aria-hidden="true" style={{ width: 19, textAlign: "center" }}>💬</span> Assistance (chat)</button>
         <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); onLogout(); }} style={{ color: "var(--text-dim)" }}><I.LogOut size={19} /> Déconnexion · {me.display_name}</button>
       </div>}
       <main className="app-main" style={{ flex: 1, minWidth: 0, padding: "26px 34px", overflowY: "auto" }}>
@@ -1967,6 +1979,76 @@ function CalendarFeedCard({ session, notify, card }) {
           </details>
         </div>)}
       </>)}
+    </div>
+  );
+}
+
+/** Double authentification par application (code à 6 chiffres) : activation et désactivation depuis le profil. */
+function TwoFactorCard({ card, notify }) {
+  const [state, setState] = useState(undefined);   // undefined : chargement · {on:boolean}
+  const [enroll, setEnroll] = useState(null);      // { id, qr, secret } pendant l'activation
+  const [code, setCode] = useState(""); const [busy, setBusy] = useState(false);
+  const load = async () => {
+    try { const { data } = await supabase.auth.mfa.listFactors(); setState({ on: Boolean(data && data.totp && data.totp.length), id: data && data.totp && data.totp[0] && data.totp[0].id }); }
+    catch (_) { setState({ on: false }); }
+  };
+  useEffect(() => { load(); }, []);
+  const start = async () => {
+    setBusy(true);
+    try {
+      // supprime d'anciennes tentatives non terminées, sinon Supabase refuse un second « enroll »
+      const { data: all } = await supabase.auth.mfa.listFactors();
+      for (const f of ((all && all.all) || [])) if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+      const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Le Carnet", issuer: "Le Carnet" });
+      if (error) throw error;
+      setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+    } catch (e) { notify(/disabled|not enabled/i.test(String(e.message)) ? "La double authentification n'est pas encore activée sur ce site." : e.message, "err"); }
+    setBusy(false);
+  };
+  const cancel = async () => { if (enroll) { try { await supabase.auth.mfa.unenroll({ factorId: enroll.id }); } catch (_) {} } setEnroll(null); setCode(""); };
+  const confirm = async () => {
+    const c = code.replace(/\D/g, ""); if (c.length !== 6) { notify("Le code comporte 6 chiffres.", "err"); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: enroll.id, code: c });
+      if (error) throw error;
+      setEnroll(null); setCode(""); await load(); notify("Double authentification activée. Le code sera demandé à chaque connexion.");
+    } catch (e) { notify("Code incorrect ou expiré. Réessayez avec le code actuel de l'application.", "err"); }
+    setBusy(false);
+  };
+  const disable = async () => {
+    if (!window.confirm("Désactiver la double authentification ? Votre compte ne sera plus protégé que par le mot de passe.")) return;
+    setBusy(true);
+    try { const { error } = await supabase.auth.mfa.unenroll({ factorId: state.id }); if (error) throw error; await load(); notify("Double authentification désactivée."); }
+    catch (e) { notify(e.message, "err"); }
+    setBusy(false);
+  };
+  if (state === undefined) return null;
+  return (
+    <div style={card} data-2fa-card>
+      <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>🔐 Double authentification</div>
+      <p style={{ fontSize: 12.5, color: "var(--text-dim)", margin: "0 0 12px", lineHeight: 1.5 }}>Ajoute une protection : à chaque connexion, en plus du mot de passe, il faut un code à 6 chiffres affiché par une application sur votre téléphone (Google Authenticator, Microsoft Authenticator, Authy…).</p>
+      {enroll ? (<div>
+        <ol style={{ margin: "0 0 12px", paddingLeft: 20, fontSize: 13, lineHeight: 1.6, color: "var(--text-dim)" }}>
+          <li>Ouvrez l'application d'authentification, puis « Ajouter un compte » et « Scanner un code QR ».</li>
+          <li>Scannez ce code. Sur le même téléphone, copiez plutôt la clé ci-dessous.</li>
+          <li>Saisissez le code à 6 chiffres affiché pour terminer.</li>
+        </ol>
+        <div style={{ background: "#fff", borderRadius: 12, padding: 10, display: "inline-block" }}><img data-2fa-qr src={enroll.qr} alt="Code QR à scanner avec votre application d'authentification" width={170} height={170} style={{ display: "block" }} /></div>
+        <div style={{ fontSize: 12, color: "var(--text-dimmer)", margin: "10px 0 4px" }}>Clé de configuration manuelle :</div>
+        <code data-2fa-secret style={{ display: "block", wordBreak: "break-all", userSelect: "all", fontSize: 13, background: "var(--bg)", padding: "8px 10px", borderRadius: 8, marginBottom: 12 }}>{enroll.secret}</code>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input data-2fa-code value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="000000" aria-label="Code à 6 chiffres" style={{ ...inputStyle, width: 140, textAlign: "center", letterSpacing: 4, fontSize: 18 }} />
+          <button type="button" data-2fa-confirm disabled={busy || code.length !== 6} onClick={confirm} style={{ ...primaryBtn, width: "auto", padding: "10px 20px", opacity: busy || code.length !== 6 ? 0.5 : 1 }}>{busy ? "…" : "Activer"}</button>
+          <button type="button" disabled={busy} onClick={cancel} style={{ ...secondaryBtn, width: "auto", padding: "10px 16px" }}>Annuler</button>
+        </div>
+      </div>) : state.on ? (<div>
+        <div style={{ background: "var(--bg)", borderRadius: 10, padding: "10px 12px", fontSize: 13.5, marginBottom: 12, color: "#5FBF8B", fontWeight: 600 }}>✓ Activée : un code vous est demandé à chaque connexion.</div>
+        <button type="button" data-2fa-disable disabled={busy} onClick={disable} style={{ ...secondaryBtn, width: "auto", padding: "8px 16px", color: "var(--late)", borderColor: "#6A3532" }}>Désactiver</button>
+        <p style={{ fontSize: 12, color: "var(--text-dimmer)", margin: "10px 0 0", lineHeight: 1.5 }}>Si vous perdez votre téléphone, vous ne pourrez plus vous connecter seul(e) : demandez alors à l'administrateur de la plateforme de retirer la double authentification de votre compte.</p>
+      </div>) : (
+        <button type="button" data-2fa-start disabled={busy} onClick={start} style={{ ...primaryBtn, width: "auto", padding: "10px 20px", opacity: busy ? 0.6 : 1 }}>{busy ? "Préparation…" : "Activer la double authentification"}</button>
+      )}
     </div>
   );
 }
@@ -3989,6 +4071,8 @@ function ProfileView({ me, session, isAdmin, myPerms, tasks, leaves = [], notify
       <HoursCard me={me} session={session} notify={notify} onChanged={onChanged} card={card} />
 
       <CalendarFeedCard session={session} notify={notify} card={card} />
+
+      <TwoFactorCard card={card} notify={notify} />
 
       <AnalyticsCard card={card} />
 
