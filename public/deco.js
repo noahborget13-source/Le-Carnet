@@ -80,11 +80,28 @@
     s += '@keyframes decoFall{to{transform:translate3d(var(--dx,30px),110vh,0) rotate(360deg)}}';
     s += '@media (max-width:820px){#carnet-deco-top{height:34px}#carnet-deco-top svg{height:34px}}';
     s += '@media (prefers-reduced-motion:reduce){#carnet-deco-fall{display:none}.card::after,.step::after,.mock::after,.final::after,.dc-b{animation:none!important}}';
+        // Plus de décors : côtés, sol, coins, chapeau du logo, titres, pied de page.
+    var ground = { noel: '#FFFFFF', halloween: '#2B1B3A', nouvelan: '#E3B643', valentin: '#FFC1D6', paques: '#8FCB70' }[theme];
+    var gsvg = svg('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="34" viewBox="0 0 240 34"><path d="M0 34V18Q20 4 40 16T80 14T120 16T160 12T200 16T240 14V34z" fill="' + ground + '" fill-opacity="' + (theme === 'noel' ? '.95' : '.85') + '"/></svg>');
+    var corner = { noel: ['🎄', '🎁'], halloween: ['🎃', '🕸️'], nouvelan: ['🥂', '🎆'], valentin: ['💝', '🌹'], paques: ['🐰', '🐣'] }[theme];
+    var hat = { noel: '🎅', halloween: '🧙', nouvelan: '🥳', valentin: '😍', paques: '🐣' }[theme];
+    var spark = { noel: '❄', halloween: '🦇', nouvelan: '✨', valentin: '♥', paques: '🌷' }[theme];
+    s += '#carnet-deco-ground{position:fixed;left:0;right:0;bottom:0;height:34px;z-index:8998;pointer-events:none;background:' + gsvg + ' repeat-x bottom left/240px 34px}';
+    s += '#carnet-deco-corner{position:fixed;bottom:6px;z-index:8998;pointer-events:none;font-size:44px;line-height:1;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}';
+    s += '#carnet-deco-corner.l{left:14px}#carnet-deco-corner2{position:fixed;bottom:6px;right:14px;z-index:8998;pointer-events:none;font-size:44px;line-height:1;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}';
+    s += '#carnet-deco-side-l,#carnet-deco-side-r{position:fixed;top:0;width:100vh;height:46px;z-index:8997;pointer-events:none;transform-origin:0 0}';
+    s += '#carnet-deco-side-l{top:100vh;left:0;transform:rotate(-90deg)}#carnet-deco-side-r{left:100vw;transform:rotate(90deg)}';
+    s += '#carnet-deco-side-l svg,#carnet-deco-side-r svg{display:block;width:100%;height:46px}';
+    s += '@media (max-width:1000px){#carnet-deco-side-l,#carnet-deco-side-r,#carnet-deco-corner,#carnet-deco-corner2{display:none}}';
+    s += '@media (max-width:820px){#carnet-deco-ground{bottom:calc(58px + env(safe-area-inset-bottom));height:24px;background-size:180px 24px}}';
+    s += '.brand,.app-sidebar-brand{position:relative}.brand::before,.app-sidebar-brand::before{content:"' + hat + '";position:absolute;top:-16px;left:-8px;font-size:17px;transform:rotate(-18deg);pointer-events:none;z-index:3}';
+    s += '.section-head h2::after,.final h2::after{content:" ' + spark + '";color:var(--d-accent);font-size:.7em;vertical-align:middle}';
+    s += 'footer,.site-footer{position:relative}footer::before,.site-footer::before{content:"";position:absolute;left:0;right:0;top:-10px;height:26px;background:' + tl + ' repeat-x top left/120px 26px;pointer-events:none;opacity:.9}';
     return s;
   }
 
-  function topBand(theme) {
-    var p = P[theme], c = p.colors, w = Math.max(320, Math.min(window.innerWidth || 1200, 2600)), n = Math.round(w / 64), step = w / n, out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' 46" preserveAspectRatio="none" aria-hidden="true">';
+  function topBand(theme, len) {
+    var p = P[theme], c = p.colors, w = Math.max(320, Math.min(len || window.innerWidth || 1200, 2600)), n = Math.round(w / 64), step = w / n, out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' 46" preserveAspectRatio="none" aria-hidden="true">';
     var wire = theme === 'noel' ? '#1E6B3A' : theme === 'halloween' ? '#6B4A2A' : theme === 'valentin' ? '#B8335F' : theme === 'paques' ? '#9BC37E' : '#8A8F9E';
     out += '<path d="M0 3';
     for (var i = 0; i < n; i++) out += ' Q' + (i * step + step / 2) + ' 24 ' + ((i + 1) * step) + ' 3';
@@ -101,18 +118,22 @@
 
   function falling(theme) {
     var sym = { noel: ['❄', '❅', '❆'], halloween: ['🦇', '🕸️'], nouvelan: ['✨', '🎊', '⭐'], valentin: ['💗', '💕'], paques: ['🌷', '🥚'] }[theme], box = document.createElement('div'); box.id = 'carnet-deco-fall'; box.setAttribute('aria-hidden', 'true');
-    var n = (window.innerWidth || 1000) < 700 ? 10 : 22;
+    var n = (window.innerWidth || 1000) < 700 ? 16 : 46;
     for (var i = 0; i < n; i++) { var el = document.createElement('i'); el.textContent = sym[i % sym.length]; el.style.left = (Math.random() * 100) + '%'; el.style.fontSize = (12 + Math.random() * 14) + 'px'; el.style.animationDuration = (9 + Math.random() * 10) + 's'; el.style.animationDelay = (-Math.random() * 14) + 's'; el.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px'); if (theme === 'noel') el.style.color = '#fff'; box.appendChild(el); }
     return box;
   }
 
-  function clear() { ['carnet-deco-style', 'carnet-deco-top', 'carnet-deco-fall'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); }); document.documentElement.removeAttribute('data-deco'); }
+  function clear() { ['carnet-deco-style', 'carnet-deco-top', 'carnet-deco-fall', 'carnet-deco-ground', 'carnet-deco-corner', 'carnet-deco-corner2', 'carnet-deco-side-l', 'carnet-deco-side-r'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); }); document.documentElement.removeAttribute('data-deco'); }
   function apply(theme) {
     clear(); if (!theme || !P[theme]) return;
     var go = function () {
       if (document.getElementById('carnet-deco-style')) return;
       var st = document.createElement('style'); st.id = 'carnet-deco-style'; st.textContent = css(theme); document.head.appendChild(st);
       var top = document.createElement('div'); top.id = 'carnet-deco-top'; top.innerHTML = topBand(theme); document.body.appendChild(top);
+      var add = function (id, cls, html) { var d = document.createElement('div'); d.id = id; if (cls) d.className = cls; d.setAttribute('aria-hidden', 'true'); if (html) d.innerHTML = html; document.body.appendChild(d); return d; };
+      add('carnet-deco-ground'); var cs = { noel: ['🎄', '🎁'], halloween: ['🎃', '🕸️'], nouvelan: ['🥂', '🎆'], valentin: ['💝', '🌹'], paques: ['🐰', '🐣'] }[theme];
+      add('carnet-deco-corner', 'l').textContent = cs[0]; var cr = add('carnet-deco-corner', 'r'); cr.id = 'carnet-deco-corner2'; cr.className = 'r'; cr.textContent = cs[1]; cr.style.cssText = '';
+      add('carnet-deco-side-l', '', topBand(theme, window.innerHeight)); add('carnet-deco-side-r', '', topBand(theme, window.innerHeight));
       document.body.appendChild(falling(theme)); document.documentElement.setAttribute('data-deco', theme);
     };
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
