@@ -415,9 +415,10 @@
   (function () {
     var ids = ['fonctionnalites', 'comment', 'roles', 'nouveautes', 'faq'];
     var links = {}; ids.forEach(function (id) { var a = document.querySelector('.links a[href="#' + id + '"]'); if (a) links[id] = a; });
-    var ticking = false, last = null;
+    var ticking = false, settle = null;
     function current() {
       var line = 140; // sous la barre du haut
+      if ((window.scrollY || document.documentElement.scrollTop || 0) < 60) return ''; // tout en haut : jamais de section
       for (var i = 0; i < ids.length; i++) {
         var el = document.getElementById(ids[i]);
         if (!el || el.hidden) continue;
@@ -428,14 +429,15 @@
     }
     function update() {
       ticking = false;
-      var id = current();
-      if (id === last) return;
-      last = id;
-      try { history.replaceState(null, '', location.pathname + location.search + (id ? '#' + id : '')); } catch (e) {}
+      var id = current(), want = id ? '#' + id : '';
+      // On compare à l'adresse réelle (et pas à la dernière valeur calculée) : un clic sur un lien du menu la modifie sans que nous le sachions.
+      if (location.hash !== want) { try { history.replaceState(null, '', location.pathname + location.search + want); } catch (e) {} }
       Object.keys(links).forEach(function (k) { if (k === id) links[k].setAttribute('aria-current', 'true'); else links[k].removeAttribute('aria-current'); });
     }
-    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
-    window.addEventListener('load', function () { last = null; setTimeout(update, 400); });
+    function later() { clearTimeout(settle); settle = setTimeout(update, 250); } // vérifie aussi quand le défilement s'arrête
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } later(); }, { passive: true });
+    window.addEventListener('hashchange', function () { clearTimeout(settle); settle = setTimeout(update, 900); });
+    window.addEventListener('load', function () { setTimeout(update, 400); });
   })();
 </script>
 <script src="/owner.js" defer></script>
