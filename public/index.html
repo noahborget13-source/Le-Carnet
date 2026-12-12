@@ -111,6 +111,7 @@
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
+  .links a[aria-current="true"] { color: var(--text); font-weight: 600; }
   body {
     margin: 0; line-height: 1.6; position: relative;
     background-color: var(--bg);
@@ -407,6 +408,34 @@
       var follow = function (e) { if (!stored()) apply(e.matches ? 'light' : 'dark', false); };
       if (media.addEventListener) media.addEventListener('change', follow); else if (media.addListener) media.addListener(follow);
     }
+  })();
+</script>
+<script>
+  // L'adresse suit la section affichée : #fonctionnalites, #comment, #roles, #nouveautes, #faq ; elle est effacée en haut de page et sous la dernière section.
+  (function () {
+    var ids = ['fonctionnalites', 'comment', 'roles', 'nouveautes', 'faq'];
+    var links = {}; ids.forEach(function (id) { var a = document.querySelector('.links a[href="#' + id + '"]'); if (a) links[id] = a; });
+    var ticking = false, last = null;
+    function current() {
+      var line = 140; // sous la barre du haut
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById(ids[i]);
+        if (!el || el.hidden) continue;
+        var r = el.getBoundingClientRect();
+        if (r.top <= line && r.bottom > line) return ids[i];
+      }
+      return '';
+    }
+    function update() {
+      ticking = false;
+      var id = current();
+      if (id === last) return;
+      last = id;
+      try { history.replaceState(null, '', location.pathname + location.search + (id ? '#' + id : '')); } catch (e) {}
+      Object.keys(links).forEach(function (k) { if (k === id) links[k].setAttribute('aria-current', 'true'); else links[k].removeAttribute('aria-current'); });
+    }
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    window.addEventListener('load', function () { last = null; setTimeout(update, 400); });
   })();
 </script>
 <script src="/owner.js" defer></script>
