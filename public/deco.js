@@ -53,7 +53,7 @@
   var WEB = svg('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g fill="none" stroke="#8A8F9E" stroke-opacity=".8" stroke-width="1"><path d="M0 0L64 64M0 0L40 64M0 0L64 40M0 0V64M0 0H64"/><path d="M14 0Q12 12 0 14M28 0Q24 24 0 28M44 0Q36 36 0 44M60 0Q48 48 0 60"/></g></svg>');
 
   function css(theme) {
-    var p = P[theme], landing = '.card,.step,.mock,.final,details,.roles-wrap,.task', app = '.paper:not(.app-sidebar),.modal-card';
+    var p = P[theme], landing = '.card,.step,.mock,.final,details,.roles-wrap,.task', app = '.paper:not(.app-sidebar),.modal-card,.dc-card';
     var all = landing + ',' + app, tl = tile(theme);
     var s = '';
     s += ':root{--d-accent:' + p.accent + ';--d-edge:' + p.edge + ';--d-hi:' + p.hi + ';--d-glow:' + p.glow + '}';
@@ -66,9 +66,9 @@
     s += '.btn.primary,.top .btn.primary{box-shadow:inset 0 1px 0 var(--d-hi),0 3px 0 var(--d-edge),0 8px 16px var(--d-glow)}';
     // Guirlande au sommet des cartes.
     if (theme === 'halloween') {
-      s += '.card::after,.step::after,.mock::after,.final::after,.roles-wrap::after,.paper:not(.app-sidebar)::after,.modal-card::after{content:"";position:absolute;top:0;right:0;width:54px;height:54px;background:' + WEB + ' no-repeat top right/contain;border-top-right-radius:14px;pointer-events:none;opacity:.7}';
+      s += '.card::after,.step::after,.mock::after,.final::after,.roles-wrap::after,.paper:not(.app-sidebar)::after,.modal-card::after,.dc-card::after{content:"";position:absolute;top:0;right:0;width:54px;height:54px;background:' + WEB + ' no-repeat top right/contain;border-top-right-radius:14px;pointer-events:none;opacity:.7}';
     } else {
-      s += '.card::after,.step::after,.mock::after,.final::after,.roles-wrap::after,.paper:not(.app-sidebar)::after,.modal-card::after{content:"";position:absolute;left:8px;right:8px;top:-3px;height:26px;background:' + tl + ' repeat-x top left/120px 26px;pointer-events:none;z-index:2;animation:decoTwinkle 2.4s ease-in-out infinite}';
+      s += '.card::after,.step::after,.mock::after,.final::after,.roles-wrap::after,.paper:not(.app-sidebar)::after,.modal-card::after,.dc-card::after{content:"";position:absolute;left:8px;right:8px;top:-3px;height:26px;background:' + tl + ' repeat-x top left/120px 26px;pointer-events:none;z-index:2;animation:decoTwinkle 2.4s ease-in-out infinite}';
     }
     s += '@keyframes decoTwinkle{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35) saturate(1.2)}}';
     // Bandeau fixe en haut + éléments flottants.
@@ -80,11 +80,31 @@
     s += '@keyframes decoFall{to{transform:translate3d(var(--dx,30px),110vh,0) rotate(360deg)}}';
     s += '@media (max-width:820px){#carnet-deco-top{height:34px}#carnet-deco-top svg{height:34px}}';
     s += '@media (prefers-reduced-motion:reduce){#carnet-deco-fall{display:none}.card::after,.step::after,.mock::after,.final::after,.dc-b{animation:none!important}}';
+        // Plus de décors : côtés, sol, coins, chapeau du logo, titres, pied de page.
+    var ground = { noel: '#FFFFFF', halloween: '#2B1B3A', nouvelan: '#E3B643', valentin: '#FFC1D6', paques: '#8FCB70' }[theme];
+    var gsvg = svg('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="34" viewBox="0 0 240 34"><path d="M0 34V18Q20 4 40 16T80 14T120 16T160 12T200 16T240 14V34z" fill="' + ground + '" fill-opacity="' + (theme === 'noel' ? '.95' : '.85') + '"/></svg>');
+    var corner = { noel: ['🎄', '🎁'], halloween: ['🎃', '🕸️'], nouvelan: ['🥂', '🎆'], valentin: ['💝', '🌹'], paques: ['🐰', '🐣'] }[theme];
+    var hat = { noel: '🎅', halloween: '🧙', nouvelan: '🥳', valentin: '😍', paques: '🐣' }[theme];
+    var spark = { noel: '❄', halloween: '🦇', nouvelan: '✨', valentin: '♥', paques: '🌷' }[theme];
+    s += '#carnet-deco-ground{position:fixed;left:0;right:0;bottom:0;height:34px;z-index:8998;pointer-events:none;background:' + gsvg + ' repeat-x bottom left/240px 34px}';
+    s += '#carnet-deco-corner{position:fixed;bottom:6px;z-index:8998;pointer-events:none;font-size:44px;line-height:1;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}';
+    s += '#carnet-deco-corner.l{left:14px}#carnet-deco-corner2{position:fixed;bottom:6px;right:14px;z-index:8998;pointer-events:none;font-size:44px;line-height:1;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}';
+    s += '#carnet-deco-side-l,#carnet-deco-side-r{position:fixed;top:0;width:100vh;height:46px;z-index:8997;pointer-events:none;transform-origin:0 0}';
+    s += '#carnet-deco-side-l{top:100vh;left:0;transform:rotate(-90deg)}#carnet-deco-side-r{left:100vw;transform:rotate(90deg)}';
+    s += '#carnet-deco-side-l svg,#carnet-deco-side-r svg{display:block;width:100%;height:46px}';
+    s += '@media (max-width:1000px){#carnet-deco-side-l,#carnet-deco-side-r,#carnet-deco-corner,#carnet-deco-corner2{display:none}}';
+    s += '@media (max-width:820px){#carnet-deco-ground{bottom:calc(58px + env(safe-area-inset-bottom));height:24px;background-size:180px 24px}}';
+    s += '.brand,.app-sidebar-brand{position:relative}.brand::before,.app-sidebar-brand::before{content:"' + hat + '";position:absolute;top:-16px;left:-8px;font-size:17px;transform:rotate(-18deg);pointer-events:none;z-index:3}';
+    s += '.section-head h2::after,.final h2::after{content:" ' + spark + '";color:var(--d-accent);font-size:.7em;vertical-align:middle}';
+    s += '.app-main button[style*="background: var(--accent)"],.modal-card button[style*="background: var(--accent)"]{box-shadow:inset 0 1px 0 var(--d-hi),0 3px 0 var(--d-edge),0 8px 16px var(--d-glow)!important}';
+    s += '.app-main h1::after,.app-main h2::after{content:" ' + spark + '";color:var(--d-accent);font-size:.7em;vertical-align:middle}';
+    s += '.app-main>*:first-child{position:relative}';
+    s += 'footer,.site-footer{position:relative}footer::before,.site-footer::before{content:"";position:absolute;left:0;right:0;top:-10px;height:26px;background:' + tl + ' repeat-x top left/120px 26px;pointer-events:none;opacity:.9}';
     return s;
   }
 
-  function topBand(theme) {
-    var p = P[theme], c = p.colors, w = Math.max(320, Math.min(window.innerWidth || 1200, 2600)), n = Math.round(w / 64), step = w / n, out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' 46" preserveAspectRatio="none" aria-hidden="true">';
+  function topBand(theme, len) {
+    var p = P[theme], c = p.colors, w = Math.max(320, Math.min(len || window.innerWidth || 1200, 2600)), n = Math.round(w / 64), step = w / n, out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' 46" preserveAspectRatio="none" aria-hidden="true">';
     var wire = theme === 'noel' ? '#1E6B3A' : theme === 'halloween' ? '#6B4A2A' : theme === 'valentin' ? '#B8335F' : theme === 'paques' ? '#9BC37E' : '#8A8F9E';
     out += '<path d="M0 3';
     for (var i = 0; i < n; i++) out += ' Q' + (i * step + step / 2) + ' 24 ' + ((i + 1) * step) + ' 3';
@@ -101,22 +121,45 @@
 
   function falling(theme) {
     var sym = { noel: ['❄', '❅', '❆'], halloween: ['🦇', '🕸️'], nouvelan: ['✨', '🎊', '⭐'], valentin: ['💗', '💕'], paques: ['🌷', '🥚'] }[theme], box = document.createElement('div'); box.id = 'carnet-deco-fall'; box.setAttribute('aria-hidden', 'true');
-    var n = (window.innerWidth || 1000) < 700 ? 10 : 22;
+    var n = (window.innerWidth || 1000) < 700 ? 16 : 46;
     for (var i = 0; i < n; i++) { var el = document.createElement('i'); el.textContent = sym[i % sym.length]; el.style.left = (Math.random() * 100) + '%'; el.style.fontSize = (12 + Math.random() * 14) + 'px'; el.style.animationDuration = (9 + Math.random() * 10) + 's'; el.style.animationDelay = (-Math.random() * 14) + 's'; el.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px'); if (theme === 'noel') el.style.color = '#fff'; box.appendChild(el); }
     return box;
   }
 
-  function clear() { ['carnet-deco-style', 'carnet-deco-top', 'carnet-deco-fall'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); }); document.documentElement.removeAttribute('data-deco'); }
+  function clear() { ['carnet-deco-style', 'carnet-deco-top', 'carnet-deco-fall', 'carnet-deco-ground', 'carnet-deco-corner', 'carnet-deco-corner2', 'carnet-deco-side-l', 'carnet-deco-side-r'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); }); document.documentElement.removeAttribute('data-deco'); }
   function apply(theme) {
     clear(); if (!theme || !P[theme]) return;
     var go = function () {
       if (document.getElementById('carnet-deco-style')) return;
       var st = document.createElement('style'); st.id = 'carnet-deco-style'; st.textContent = css(theme); document.head.appendChild(st);
       var top = document.createElement('div'); top.id = 'carnet-deco-top'; top.innerHTML = topBand(theme); document.body.appendChild(top);
+      var add = function (id, cls, html) { var d = document.createElement('div'); d.id = id; if (cls) d.className = cls; d.setAttribute('aria-hidden', 'true'); if (html) d.innerHTML = html; document.body.appendChild(d); return d; };
+      add('carnet-deco-ground'); var cs = { noel: ['🎄', '🎁'], halloween: ['🎃', '🕸️'], nouvelan: ['🥂', '🎆'], valentin: ['💝', '🌹'], paques: ['🐰', '🐣'] }[theme];
+      add('carnet-deco-corner', 'l').textContent = cs[0]; var cr = add('carnet-deco-corner', 'r'); cr.id = 'carnet-deco-corner2'; cr.className = 'r'; cr.textContent = cs[1]; cr.style.cssText = '';
+      add('carnet-deco-side-l', '', topBand(theme, window.innerHeight)); add('carnet-deco-side-r', '', topBand(theme, window.innerHeight));
       document.body.appendChild(falling(theme)); document.documentElement.setAttribute('data-deco', theme);
     };
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
   }
+
+  // Dans l'application, la plupart des cartes sont stylées en ligne (sans classe) : on repère les blocs arrondis, assez grands, qui ne sont pas déjà dans un autre bloc décoré.
+  var tagTimer = null;
+  function tagCards() {
+    tagTimer = null; var main = document.querySelector('.app-main'); if (!main || !document.documentElement.getAttribute('data-deco')) return;
+    var list = main.querySelectorAll('div[style*="border-radius"],section[style*="border-radius"],article[style*="border-radius"]');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i]; if (el.classList.contains('dc-card') || el.classList.contains('paper') || el.closest('.dc-card,.paper,.modal-card')) continue;
+      var st = el.style, r = parseFloat(st.borderRadius) || 0; if (r < 10 || !/solid/.test(st.border || st.borderWidth || st.borderStyle || '')) continue;
+      var b = el.getBoundingClientRect(); if (b.width < 200 || b.height < 70) continue;
+      el.classList.add('dc-card');
+    }
+  }
+  function watch() {
+    var mo = new MutationObserver(function () { if (!tagTimer) tagTimer = setTimeout(tagCards, 250); });
+    var go = function () { mo.observe(document.body, { childList: true, subtree: true }); tagCards(); };
+    if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+  }
+  if (/\/(app|connexion|inscription)(\/|$)/.test(location.pathname)) watch();
   window.carnetDeco = { apply: apply, themes: P, resolve: resolve };
 
   try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c) apply(resolve(c)); } catch (e) {}
