@@ -1102,14 +1102,17 @@ function DiscoverPanel({ onStart }) {
 
 /* ---------------- Porte d'entrée : connexion ou création de compte ---------------- */
 function AuthGate({ notify }) {
-  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") === "signup" ? "signup" : "login"); // login | signup | discover
+  // Pages distinctes : /connexion (se connecter) et /inscription (créer un compte). Sur /app/ on garde les onglets.
+  const page = window.location.pathname.replace(/\/+$/, "");
+  const solo = page === "/connexion" || page === "/inscription";
+  const [tab, setTab] = useState(() => page === "/inscription" || new URLSearchParams(window.location.search).get("tab") === "signup" ? "signup" : "login"); // login | signup | discover
   const AUTH_TABS = [["login", "Se connecter"], ["signup", "Créer un compte"], ["discover", "Découvrir"]];
 
   return (
     <div style={{ position: "relative", zIndex: 1, minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, position: "absolute", top: 28, left: 32 }}><NotebookMark size={26} /><span style={{ fontFamily: "Literata, serif", fontSize: 19 }}>Le Carnet</span></div>
       <div style={{ width: 400, maxWidth: "92vw" }}>
-        <div style={{ display: "flex", gap: 6, marginBottom: 16, background: "var(--bg-2)", padding: 4, borderRadius: 11 }}>
+        {!solo && <div style={{ display: "flex", gap: 6, marginBottom: 16, background: "var(--bg-2)", padding: 4, borderRadius: 11 }}>
           {AUTH_TABS.map(([id, label]) => (
             <button key={id} type="button" data-auth-tab={id} aria-selected={tab === id} onClick={() => setTab(id)} style={{
               flex: "1 1 0", minWidth: 0, padding: "9px 6px", borderRadius: 8, border: "none", cursor: "pointer", fontFamily: "inherit",
@@ -1117,8 +1120,12 @@ function AuthGate({ notify }) {
               background: tab === id ? "var(--panel-2)" : "transparent", color: tab === id ? "var(--text)" : "var(--text-dim)",
             }}>{label}</button>
           ))}
-        </div>
+        </div>}
         {tab === "login" ? <Login notify={notify} /> : tab === "signup" ? <Signup notify={notify} /> : <DiscoverPanel onStart={() => setTab("signup")} />}
+        {solo && <p data-auth-switch style={{ textAlign: "center", fontSize: 13.5, color: "var(--text-dim)", margin: "16px 0 0" }}>
+          {page === "/connexion" ? <>Pas encore de compte ? <a href="/inscription" style={{ color: "var(--accent-2)", fontWeight: 600 }}>Créer un compte</a></> : <>Vous avez déjà un compte ? <a href="/connexion" style={{ color: "var(--accent-2)", fontWeight: 600 }}>Se connecter</a></>}
+          {" · "}<a href="/" style={{ color: "var(--text-dimmer)" }}>Accueil</a>
+        </p>}
       </div>
     </div>
   );
