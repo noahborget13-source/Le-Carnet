@@ -162,6 +162,7 @@
   window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92a2podHF6YmdkbHlseGhoa2pjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA0OTU4MTksImV4cCI6MjEwNjA3MTgxOX0.NQO0H7ZktUqfcot_eW6ApKSHOLaaS2Qc9xajCqeYjA4";
 </script>
 <script src="/mfa.js"></script>
+<script src="/deco.js" defer></script>
 <script type="text/babel" data-presets="react">
 if (!window.__LE_CARNET_BOOTED__) {
 window.__LE_CARNET_BOOTED__ = true;
@@ -772,7 +773,7 @@ function MaintenancePanel({ notify }) {
 const SUPRA_NAV = [
   { group: "Maintenance", items: [["maintenance", "Maintenance", "🛠️"]] },
   { group: "Plateforme", items: [["overview", "Vue d'ensemble", "📊"], ["servers", "Serveurs", "🗂️"], ["accounts", "Comptes et bannissements", "🚫"]] },
-  { group: "Communication", items: [["feedback", "Retours", "💬"], ["emails", "Emails", "✉️"], ["site", "Annonces", "🌐"], ["patch", "Patch notes", "📝"]] },
+  { group: "Communication", items: [["feedback", "Retours", "💬"], ["emails", "Emails", "✉️"], ["site", "Annonces", "🌐"], ["decor", "Décors de fête", "🎄"], ["patch", "Patch notes", "📝"]] },
   { group: "Système", items: [["health", "Santé et adoption", "🩺"], ["exports", "Exports", "📤"], ["log", "Journal", "🕘"]] },
 ];
 const supraDate = (iso) => new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -959,6 +960,45 @@ function SupraAccounts({ session, notify }) {
       {st.data && st.data.matched > users.length && <p style={{ fontSize: 12.5, color: "var(--text-dimmer)", marginTop: 10 }}>{users.length} comptes affichés sur {st.data.matched} : utilisez la recherche ou un filtre pour affiner (l'export CSV contient tout).</p>}
       <p style={{ fontSize: 12, color: "var(--text-dimmer)", marginTop: 16, lineHeight: 1.5 }}>Les mots de passe ne sont stockés que sous forme chiffrée irréversible : personne ne peut les lire. Pour aider quelqu'un, envoyez-lui un lien de nouveau mot de passe.</p>
       {ban && <BanModal user={ban} session={session} notify={notify} onClose={() => setBan(null)} onDone={() => { setBan(null); reload(); }} />}
+    </div>
+  );
+}
+const DECOR_THEMES = [["noel", "🎄", "Noël", "Guirlandes lumineuses, flocons, cartes en relief"], ["halloween", "🎃", "Halloween", "Citrouilles, chauves-souris, toiles d'araignée"], ["nouvelan", "🎆", "Nouvel An", "Guirlande dorée, étoiles et confettis"], ["valentin", "💘", "Saint-Valentin", "Cœurs et guirlande rose"], ["paques", "🥚", "Pâques", "Œufs pastel et tulipes"]];
+function SupraDecor({ notify }) {
+  const [v, setV] = useState(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { supabase.from("platform_settings").select("value").eq("key", "decorations").maybeSingle().then(({ data }) => setV((data && data.value) || { mode: "off", theme: "noel" })); }, []);
+  const save = async (next) => {
+    setBusy(true);
+    const { error } = await supabase.from("platform_settings").upsert({ key: "decorations", value: next, updated_at: new Date().toISOString() });
+    setBusy(false);
+    if (error) { notify(error.message, "err"); return; }
+    setV(next); try { localStorage.setItem("carnet-deco", JSON.stringify(next)); } catch (e) {}
+    if (window.carnetDeco) window.carnetDeco.apply(window.carnetDeco.resolve(next));
+    notify(next.mode === "off" ? "Décors désactivés." : next.mode === "auto" ? "Décors automatiques activés." : "Décor activé.");
+  };
+  const mode = v ? v.mode || "off" : "off", theme = (v && v.theme) || "noel";
+  const auto = window.carnetDeco && v ? window.carnetDeco.resolve({ mode: "auto" }) : "";
+  const modeBtn = (m, label) => <button type="button" data-deco-mode={m} disabled={!v || busy} onClick={() => save({ mode: m, theme })} style={{ ...chipBtn, background: mode === m ? "var(--accent)" : undefined, color: mode === m ? "#fff" : undefined }}>{label}</button>;
+  return (
+    <div data-supra-decor>
+      <Panel title="Décors de fête" id="decor">
+        <p style={{ fontSize: 13.5, color: "var(--text-dim)", margin: "0 0 12px" }}>Habille le site (page d'accueil, pages légales et application) pour tous les visiteurs : guirlandes, cartes en relief, éléments qui tombent. Les personnes qui ont choisi « réduire les animations » ne voient pas les éléments qui bougent.</p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>{modeBtn("off", "Aucun décor")}{modeBtn("manual", "Choisir un décor")}{modeBtn("auto", "Automatique selon la date")}</div>
+        {mode === "auto" && <p style={{ fontSize: 13, color: "var(--text-dim)", margin: "0 0 12px" }}>Halloween du 20 octobre au 2 novembre, Noël du 1er au 26 décembre, Nouvel An du 27 décembre au 3 janvier, Saint-Valentin du 7 au 14 février, Pâques la semaine qui précède. {auto ? <b>Aujourd'hui : {(DECOR_THEMES.find(t => t[0] === auto) || [])[2]}.</b> : <b>Aujourd'hui : aucun décor.</b>}</p>}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(210px,1fr))", gap: 10 }}>
+          {DECOR_THEMES.map(([id, icon, name, hint]) => { const on = mode === "manual" && theme === id; return (
+            <div key={id} data-deco-theme={id} style={{ border: "1px solid " + (on ? "var(--accent)" : "var(--border)"), borderRadius: 12, padding: 14, background: "var(--panel-2)" }}>
+              <div style={{ fontSize: 26 }}>{icon}</div>
+              <div style={{ fontWeight: 600, fontSize: 14.5, marginTop: 4 }}>{name}</div>
+              <div style={{ fontSize: 12.5, color: "var(--text-dim)", margin: "2px 0 10px" }}>{hint}</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button type="button" disabled={!v || busy} onClick={() => save({ mode: on ? "off" : "manual", theme: id })} style={{ ...chipBtn, background: on ? "var(--accent)" : undefined, color: on ? "#fff" : undefined }}>{on ? "Activé" : "Activer"}</button>
+                <button type="button" onClick={() => window.carnetDeco && window.carnetDeco.apply(id)} style={chipBtn}>Aperçu ici</button>
+              </div>
+            </div>); })}
+        </div>
+        <p style={{ fontSize: 12, color: "var(--text-dimmer)", margin: "12px 0 0" }}>L'aperçu ne s'affiche que dans ce panel et disparaît au rechargement. Le changement est visible partout dans la minute qui suit (au prochain chargement des pages).</p>
+      </Panel>
     </div>
   );
 }
@@ -1230,6 +1270,7 @@ function SupraWorkspace({ me, session, notify, onLogout }) {
           {page === "feedback" && <SupraFeedback session={session} notify={notify} />}
           {page === "emails" && <SupraEmails session={session} notify={notify} />}
           {page === "site" && <AdminSite notify={notify} />}
+          {page === "decor" && <SupraDecor notify={notify} />}
           {page === "patch" && <AdminPatchNotes />}
           {page === "log" && <SupraLog session={session} />}
           <SiteFooter />
