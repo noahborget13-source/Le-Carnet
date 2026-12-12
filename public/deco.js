@@ -53,7 +53,7 @@
   var WEB = svg('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g fill="none" stroke="#8A8F9E" stroke-opacity=".8" stroke-width="1"><path d="M0 0L64 64M0 0L40 64M0 0L64 40M0 0V64M0 0H64"/><path d="M14 0Q12 12 0 14M28 0Q24 24 0 28M44 0Q36 36 0 44M60 0Q48 48 0 60"/></g></svg>');
 
   function css(theme) {
-    var p = P[theme], landing = '.card,.step,.mock,.final,details,.roles-wrap,.task', app = '.paper:not(.app-sidebar),.modal-card';
+    var p = P[theme], landing = '.card,.step,.mock,.final,details,.roles-wrap,.task', app = '.paper:not(.app-sidebar),.modal-card,.dc-card';
     var all = landing + ',' + app, tl = tile(theme);
     var s = '';
     s += ':root{--d-accent:' + p.accent + ';--d-edge:' + p.edge + ';--d-hi:' + p.hi + ';--d-glow:' + p.glow + '}';
@@ -66,9 +66,9 @@
     s += '.btn.primary,.top .btn.primary{box-shadow:inset 0 1px 0 var(--d-hi),0 3px 0 var(--d-edge),0 8px 16px var(--d-glow)}';
     // Guirlande au sommet des cartes.
     if (theme === 'halloween') {
-      s += '.card::after,.step::after,.mock::after,.final::after,.roles-wrap::after,.paper:not(.app-sidebar)::after,.modal-card::after{content:"";position:absolute;top:0;right:0;width:54px;height:54px;background:' + WEB + ' no-repeat top right/contain;border-top-right-radius:14px;pointer-events:none;opacity:.7}';
+      s += '.card::after,.step::after,.mock::after,.final::after,.roles-wrap::after,.paper:not(.app-sidebar)::after,.modal-card::after,.dc-card::after{content:"";position:absolute;top:0;right:0;width:54px;height:54px;background:' + WEB + ' no-repeat top right/contain;border-top-right-radius:14px;pointer-events:none;opacity:.7}';
     } else {
-      s += '.card::after,.step::after,.mock::after,.final::after,.roles-wrap::after,.paper:not(.app-sidebar)::after,.modal-card::after{content:"";position:absolute;left:8px;right:8px;top:-3px;height:26px;background:' + tl + ' repeat-x top left/120px 26px;pointer-events:none;z-index:2;animation:decoTwinkle 2.4s ease-in-out infinite}';
+      s += '.card::after,.step::after,.mock::after,.final::after,.roles-wrap::after,.paper:not(.app-sidebar)::after,.modal-card::after,.dc-card::after{content:"";position:absolute;left:8px;right:8px;top:-3px;height:26px;background:' + tl + ' repeat-x top left/120px 26px;pointer-events:none;z-index:2;animation:decoTwinkle 2.4s ease-in-out infinite}';
     }
     s += '@keyframes decoTwinkle{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35) saturate(1.2)}}';
     // Bandeau fixe en haut + éléments flottants.
@@ -96,6 +96,9 @@
     s += '@media (max-width:820px){#carnet-deco-ground{bottom:calc(58px + env(safe-area-inset-bottom));height:24px;background-size:180px 24px}}';
     s += '.brand,.app-sidebar-brand{position:relative}.brand::before,.app-sidebar-brand::before{content:"' + hat + '";position:absolute;top:-16px;left:-8px;font-size:17px;transform:rotate(-18deg);pointer-events:none;z-index:3}';
     s += '.section-head h2::after,.final h2::after{content:" ' + spark + '";color:var(--d-accent);font-size:.7em;vertical-align:middle}';
+    s += '.app-main button[style*="background: var(--accent)"],.modal-card button[style*="background: var(--accent)"]{box-shadow:inset 0 1px 0 var(--d-hi),0 3px 0 var(--d-edge),0 8px 16px var(--d-glow)!important}';
+    s += '.app-main h1::after,.app-main h2::after{content:" ' + spark + '";color:var(--d-accent);font-size:.7em;vertical-align:middle}';
+    s += '.app-main>*:first-child{position:relative}';
     s += 'footer,.site-footer{position:relative}footer::before,.site-footer::before{content:"";position:absolute;left:0;right:0;top:-10px;height:26px;background:' + tl + ' repeat-x top left/120px 26px;pointer-events:none;opacity:.9}';
     return s;
   }
@@ -138,6 +141,25 @@
     };
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
   }
+
+  // Dans l'application, la plupart des cartes sont stylées en ligne (sans classe) : on repère les blocs arrondis, assez grands, qui ne sont pas déjà dans un autre bloc décoré.
+  var tagTimer = null;
+  function tagCards() {
+    tagTimer = null; var main = document.querySelector('.app-main'); if (!main || !document.documentElement.getAttribute('data-deco')) return;
+    var list = main.querySelectorAll('div[style*="border-radius"],section[style*="border-radius"],article[style*="border-radius"]');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i]; if (el.classList.contains('dc-card') || el.classList.contains('paper') || el.closest('.dc-card,.paper,.modal-card')) continue;
+      var st = el.style, r = parseFloat(st.borderRadius) || 0; if (r < 10 || !/solid/.test(st.border || st.borderWidth || st.borderStyle || '')) continue;
+      var b = el.getBoundingClientRect(); if (b.width < 200 || b.height < 70) continue;
+      el.classList.add('dc-card');
+    }
+  }
+  function watch() {
+    var mo = new MutationObserver(function () { if (!tagTimer) tagTimer = setTimeout(tagCards, 250); });
+    var go = function () { mo.observe(document.body, { childList: true, subtree: true }); tagCards(); };
+    if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+  }
+  if (/\/(app|connexion|inscription)(\/|$)/.test(location.pathname)) watch();
   window.carnetDeco = { apply: apply, themes: P, resolve: resolve };
 
   try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c) apply(resolve(c)); } catch (e) {}
