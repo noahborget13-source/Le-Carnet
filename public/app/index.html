@@ -104,7 +104,7 @@
     .app-shell { flex-direction: column; }
     .app-topbar { display: flex !important; }
     .app-sidebar {
-      position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+      position: fixed !important; left: 0; right: 0; bottom: 0; top: auto !important; height: auto !important; align-self: stretch !important; z-index: 60;
       width: 100% !important; flex-direction: row !important; align-items: stretch;
       padding: 2px 4px calc(2px + env(safe-area-inset-bottom)) !important; border-right: none !important; border-top: 1px solid var(--border);
       gap: 0 !important; overflow: visible; background-color: var(--panel);
@@ -1648,7 +1648,7 @@ function Workspace({ me, session, onLogout, notify, onProfileChanged }) {
 
   return (
     <div className="app-shell" style={{ position: "relative", zIndex: 1, display: "flex", minHeight: "100vh" }}>
-      <aside className="paper app-sidebar" style={{ width: 236, flexShrink: 0, borderRight: "1px solid var(--border)", padding: "24px 16px", display: "flex", flexDirection: "column", gap: 18 }}>
+      <aside className="paper app-sidebar" style={{ position: "sticky", top: 0, alignSelf: "flex-start", height: "100vh", overflowY: "auto", width: 236, flexShrink: 0, borderRight: "1px solid var(--border)", padding: "24px 16px", display: "flex", flexDirection: "column", gap: 18 }}>
         <div className="app-sidebar-brand" style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 8px" }}><NotebookMark size={24} /><span style={{ fontFamily: "Literata, serif", fontSize: 18, flex: 1 }}>Le Carnet</span><NotificationBell variant="side" me={me} items={notifs} onOpenTask={openFromAnywhere} goTo={setTab} notify={notify} /></div>
         <button type="button" className="app-sidebar-footer-label" data-servers-open onClick={() => setShowServers(true)} title="Changer de serveur, en créer ou en rejoindre un autre" style={{ display: "flex", alignItems: "center", gap: 8, margin: "-6px 0 0", padding: "8px 10px", background: "var(--bg-2)", border: "1px solid var(--border-soft)", borderRadius: 9, color: "var(--text)", fontSize: 13, cursor: "pointer", textAlign: "left" }}><span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>{serverName || "Mon serveur"}</span><span style={{ color: "var(--text-dimmer)" }}>⇄</span></button>
         <button type="button" className="app-sidebar-footer-label" data-palette-open onClick={() => setShowPalette(true)} title="Rechercher partout (Ctrl K)" style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 -6px", padding: "8px 10px", borderRadius: 9, background: "var(--bg-2)", border: "1px solid var(--border-soft)", color: "var(--text-dim)", cursor: "pointer", fontSize: 13 }}><I.Search size={14} /> <span style={{ flex: 1, textAlign: "left" }}>Rechercher…</span><kbd style={{ fontSize: 10.5, opacity: 0.7 }}>Ctrl K</kbd></button>
@@ -1657,12 +1657,7 @@ function Workspace({ me, session, onLogout, notify, onProfileChanged }) {
         
           <button type="button" className="tab-more" onClick={() => setMoreOpen(v => !v)} aria-expanded={moreOpen} aria-label="Plus" style={{ alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 9, background: (moreOpen || tabs.some(t => t.secondary && t.id === tab)) ? "var(--panel-2)" : "transparent", border: "none", color: (moreOpen || tabs.some(t => t.secondary && t.id === tab)) ? "var(--text)" : "var(--text-dim)", fontSize: 14, fontWeight: 500, cursor: "pointer" }}><I.More size={17} /> Plus</button>
         </nav>
-        <a className="app-sidebar-footer-label" href="https://mousticheck.netlify.app/" target="_blank" rel="noopener" style={{ display: "block", marginTop: "auto", textDecoration: "none", color: "var(--text)", background: "var(--bg-2)", border: "1px dashed var(--border-soft)", borderRadius: 10, padding: "10px 12px", fontSize: 12 }}>
-          <div style={{ fontSize: 10, letterSpacing: 1, color: "var(--text-dimmer)", marginBottom: 3 }}>PUB</div>
-          <div style={{ fontWeight: 600 }}>🦟 MoustiCheck</div>
-          <div style={{ color: "var(--text-dim)" }}>Le suivi du risque moustiques près de chez vous.</div>
-        </a>
-        <div className="app-sidebar-footer" style={{ marginTop: 0, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column" }}>
+        <div className="app-sidebar-footer" style={{ marginTop: "auto", paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column" }}>
           <a className="app-sidebar-footer-label" href="https://le-carnet-drive.vercel.app/" target="_blank" rel="noopener" title="Ouvrir le Drive (même compte)" style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 10px", marginBottom: 6, borderRadius: 9, color: "var(--text-dim)", textDecoration: "none", fontSize: 13.5, boxSizing: "border-box" }}><span aria-hidden="true" style={{ width: 19, textAlign: "center", fontWeight: 700 }}>📁</span> Drive</a>
           <button type="button" data-tools-open className="app-sidebar-footer-label" onClick={() => setShowTools(true)} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 10px", marginBottom: 6, background: "none", border: "none", borderRadius: 9, color: "var(--text-dim)", cursor: "pointer", font: "inherit", fontSize: 13.5, textAlign: "left" }}><span aria-hidden="true" style={{ width: 19, textAlign: "center", fontWeight: 700 }}>🧰</span> Boîte à outils</button>
           <button type="button" data-help-open className="app-sidebar-footer-label" onClick={() => setShowHelpCenter(true)} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 10px", marginBottom: 6, background: "none", border: "none", borderRadius: 9, color: "var(--text-dim)", cursor: "pointer", font: "inherit", fontSize: 13.5, textAlign: "left" }}><span aria-hidden="true" style={{ width: 19, textAlign: "center", fontWeight: 700 }}>?</span> Aide et retours</button>
