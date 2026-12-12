@@ -771,6 +771,10 @@ function App() {
   const [completing, setCompleting] = useState(false);
   // Après la confirmation de l'adresse e-mail : le compte existe mais pas encore le serveur / le profil. On les crée ici,
   // à partir de l'intention gardée dans les données du compte (fonctionne même si le lien est ouvert sur un autre appareil).
+  // Connecté : on quitte /connexion ou /inscription pour que l'adresse reflète le site.
+  useEffect(() => {
+    if (session && /^\/(connexion|inscription)\/?$/.test(location.pathname)) { try { history.replaceState(null, "", "/app/" + location.search + location.hash); } catch (e) {} }
+  }, [session]);
   const completedRef = useRef(false);
   useEffect(() => {
     const it = session && session.user && session.user.user_metadata && session.user.user_metadata.signup_intent;
