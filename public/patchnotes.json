@@ -1,5 +1,53 @@
 [
   {
+    "date": "2026-12-12",
+    "items": [
+      "Nouvelles pages dédiées « Se connecter » (/connexion) et « Créer un compte » (/inscription) : chaque bouton de la page d'accueil vous mène à la bonne page, et l'adresse affichée passe à /app/ une fois connecté.",
+      "Page d'accueil : l'adresse suit la section que vous lisez (#nouveautes, #faq…) et revient à l'accueil quand vous remontez tout en haut.",
+      "Décors de fête : Noël, Halloween, Nouvel An, Saint-Valentin et Pâques (guirlandes, cartes en relief, éléments qui tombent), activés par l'équipe du Carnet. Les animations sont coupées si vous avez choisi de les réduire.",
+      "Menu latéral : le bloc du bas (Drive, outils, aide, profil) reste visible en bas de l'écran ; la publicité a été retirée."
+    ]
+  },
+  {
+    "date": "2026-11-29",
+    "items": [
+      "Double authentification : dans Profil, activez un code à six chiffres (Google Authenticator ou une application équivalente) pour mieux protéger votre compte.",
+      "Création de compte : une confirmation de l'adresse e-mail est maintenant demandée (écran d'attente, possibilité de renvoyer le message). Votre serveur est créé dès que l'adresse est confirmée.",
+      "La bulle d'assistance ne gêne plus le bouton « Plus » sur mobile : elle s'ouvre depuis « 💬 Assistance (chat) » dans le menu Plus."
+    ]
+  },
+  {
+    "date": "2026-11-22",
+    "items": [
+      "Nouvel onglet « Découvrir » sur l'écran de connexion : une présentation du Carnet avant de créer un compte.",
+      "Page d'accueil : choix du thème clair ou sombre et du mode papier directement dans la barre de navigation."
+    ]
+  },
+  {
+    "date": "2026-11-18",
+    "items": [
+      "Lien vers le Drive dans la barre latérale et dans le menu Plus.",
+      "Le Carnet est désormais au nom de Camélia Borget : les mentions de droits d'auteur ont été mises à jour.",
+      "Maintenance : l'équipe peut choisir si elle s'applique aussi au Drive."
+    ]
+  },
+  {
+    "date": "2026-11-15",
+    "items": [
+      "Le site est ouvert au public.",
+      "Assistance par chat (Crisp) dans l'application : posez vos questions depuis le menu Plus ou la bulle sur ordinateur."
+    ]
+  },
+  {
+    "date": "2026-11-14",
+    "items": [
+      "Agenda Google : bouton « Se connecter avec Google » (seules vos disponibilités sont lues, jamais le contenu de vos rendez-vous) ; l'ajout par lien iCal est simplifié, avec vérification en direct.",
+      "Création de compte avec un nouveau serveur : vous arrivez directement dans votre serveur, sans écran intermédiaire.",
+      "Statistiques d'usage anonymes, sans cookie ni publicité, pour améliorer le Carnet. Vous pouvez les refuser dans Profil.",
+      "Politique de confidentialité mise à jour (accès du propriétaire à un compte pour assistance, agenda Google, statistiques, chat)."
+    ]
+  },
+  {
     "date": "2026-11-11",
     "items": [
       "Nouvel onglet Contacts : le carnet d'adresses partagé de votre équipe (artisans, médecins, fournisseurs…), avec recherche, favoris, étiquettes, appel ou e-mail en un clic, et export vers votre téléphone (.vcf) ou Excel (.csv). Raccourci : G puis Y.",
